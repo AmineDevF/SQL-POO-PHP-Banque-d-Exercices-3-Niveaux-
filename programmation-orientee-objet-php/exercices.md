@@ -10,50 +10,94 @@ Tu développes **ShopLite** (sans framework). Le système gère :
 - des **Paiements** (carte/cash/virement),
 - des **Promotions** (réduction).
 
-
+Objectif soutenance : démontrer **encapsulation**, **héritage**, **abstraction**, **polymorphisme**, **static methods/properties**, et usage de `parent::`.
 
 ---
 
 ## Série 1 — Niveau Facile (10 exercices)
 
-1. **Encapsulation** : crée `Product` avec propriétés `private` (`name`, `price`, `stock`) + getters.
-2. Ajoute `reserve(int $qty)` et `release(int $qty)` en empêchant stock négatif (exceptions).
-3. Crée `Customer` (`private name`, `private email`) et valide l’email (sinon exception).
-4. Crée `OrderLine` (un `Product` + `qty`) et `getLineTotal(): float`.
-5. **Abstraction** : crée `abstract class Document` avec `abstract public function render(): string;`.
-6. Crée `final class Invoice extends Document` et implémente `render()`.
-7. Crée `Order` : contient un `Customer` + une collection de `OrderLine`.
-8. **Static** : ajoute `Order::$nextNumber` + `Order::generateNumber()` pour générer un numéro `ORD-0001`, `ORD-0002`, ...
-9. Ajoute `Order::getTotal()` et une propriété `status` (`NEW`, `PAID`, `CANCELLED`).
-10. Script : crée 2 produits, 1 client, 1 commande, ajoute des lignes, affiche total + `Invoice->render()`.
+1) **Encapsulation (`private`)** : crée `Product` avec attributs **privés** `name`, `price`, `stock`. Ajoute des getters `public` pour ces 3 champs.  
+2) **Règles métier + exceptions** : dans `Product`, ajoute `public function reserve($qty)` et `public function release($qty)`.
+   - `reserve()` refuse `qty <= 0` et refuse si `stock < qty`.
+   - `release()` refuse `qty <= 0`.  
+3) **Encapsulation + validation** : crée `Customer` avec attributs **privés** `name`, `email`, getters `public`.
+   - Le constructeur refuse un email invalide (au minimum : contient `@`).  
+4) **Composition d’objets** : crée `OrderLine` avec attributs **privés** `product` (un `Product`) et `qty`.
+   - Ajoute `public function getLineTotal()` (prix * quantité).  
+5) **Abstraction** : crée `abstract class Document` avec la méthode `abstract public function render()`.  
+6) **Héritage (`extends`)** : crée `final class Invoice extends Document`.
+   - Constructeur : reçoit `orderNumber` et `total`.
+   - `render()` retourne une string lisible (ex: `"Invoice ORD-0001 | Total: 620"`).  
+7) **Encapsulation d’une collection** : crée `Order` avec :
+   - `private $customer` (un `Customer`)
+   - `private $lines` (tableau de `OrderLine`)
+   - `private $status` initialisé à `NEW`
+8) **Static (propriété + méthode)** : dans `Order`, ajoute :
+   - `private static $nextNumber = 1;`
+   - `public static function generateNumber()` qui retourne `ORD-0001`, `ORD-0002`, ...
+   - `private $number` initialisé dans le constructeur via `self::generateNumber()`.  
+9) **Calcul + stock** : dans `Order`, ajoute :
+   - `public function addLine($p, $qty)` (où `$p` est un `Product`, doit appeler `Product::reserve($qty)`)
+   - `public function getTotal()` (somme des lignes)  
+10) **Script (mise en situation)** : écris un script qui :
+   - crée 2 produits, 1 client, 1 commande,
+   - ajoute 2 lignes,
+   - affiche le numéro de commande, le total et `Invoice->render()`.
 
 ---
 
 ## Série 2 — Niveau Moyen (10 exercices)
 
-1. Crée une exception métier `ShopException extends Exception`.
-2. Dans `Order`, empêche `addLine()` si statut ≠ `NEW`.
-3. Implémente `cancel()` : remet le stock et passe statut `CANCELLED`.
-4. **Abstraction + héritage** : crée `abstract class PaymentMethod` avec `abstract public function pay(float $amount): string;`.
-5. Crée `CardPayment` et `CashPayment` qui héritent de `PaymentMethod`.
-6. **Polymorphisme** : ajoute `Order::checkout(PaymentMethod $m, float $amount): string`.
-7. Dans `PaymentMethod`, ajoute `protected function formatRef(string $prefix): string` et réutilise-la dans les enfants.
-8. **Static** : ajoute `PaymentMethod::$count` + `PaymentMethod::countPayments()` (compter le nombre total de paiements).
-9. **Override + parent::** : crée `OnlineCardPayment extends CardPayment` qui surcharge `pay()` et appelle `parent::pay()` puis ajoute `"(3DS)"`.
-10. Script : payer une commande avec `CardPayment`, puis une autre avec `OnlineCardPayment`, afficher `PaymentMethod::countPayments()`.
+1) **Exception métier** : crée `class ShopException extends Exception {}` (à utiliser pour les règles ShopLite).  
+2) **Encapsulation d’état** : dans `Order`, `addLine()` doit lever `ShopException` si `status !== 'NEW'`.  
+3) **Annulation (restock)** : ajoute `public function cancel()` dans `Order`.
+   - Met `status` à `CANCELLED`.
+   - Remet le stock des produits (utiliser `Product::release(qty)`).
+   - Interdit `cancel()` si `status === 'PAID'` (lève `ShopException`).  
+4) **Abstraction** : crée `abstract class PaymentMethod` avec :
+   - `abstract public function pay($amount)`
+   - `protected function formatRef($prefix)` (référence unique)
+5) **Static** : dans `PaymentMethod`, ajoute :
+   - `protected static $count = 0;`
+   - `public static function countPayments()`
+   - `protected function bumpCount()` (incrémente le compteur)
+6) **Héritage** : crée `class CardPayment extends PaymentMethod` et `class CashPayment extends PaymentMethod`.
+   - Chaque `pay()` doit appeler `bumpCount()` et retourner une ref via `formatRef('CARD')` / `formatRef('CASH')`.  
+7) **Polymorphisme** : dans `Order`, crée `public function checkout($m, $amount)` (où `$m` est un `PaymentMethod`).
+   - Refuse paiement si `status !== 'NEW'`.
+   - Refuse paiement partiel (si `amount < getTotal()`).
+   - Si OK : `$m->pay($amount)` puis `status = 'PAID'`.  
+8) **Override + parent::** : crée `final class OnlineCardPayment extends CardPayment`.
+   - `pay()` appelle `parent::pay($amount)` puis ajoute `"(3DS)"`.  
+9) **Visibilité (`protected`)** : vérifie que `formatRef()` est `protected` (inaccessible depuis l’extérieur) et utilisable par les enfants.  
+10) **Script** :
+   - payer une commande avec `new CardPayment()`,
+   - payer une autre avec `new OnlineCardPayment()`,
+   - afficher `PaymentMethod::countPayments()`.
 
 ---
 
 ## Série 3 — Niveau Difficile (10 exercices)
 
-1. **Héritage + abstraction** : crée `abstract class User` + `Admin extends User` + `ClientUser extends User` avec `abstract public function role(): string`.
-2. Dans `User`, ajoute une méthode concrète `displayName()` qui utilise `role()` (polymorphisme).
-3. **Static** : crée `Logger` avec `static info(string $msg)` + compteur `static` des logs (classe non instanciable).
-4. Dans `Order`, logge chaque changement de statut via `Logger::info()`.
-5. **Interface + polymorphisme** : crée `interface Shippable { public function shippingCost(): float; }`.
-6. Fais `Order implements Shippable` et calcule des frais de livraison (ex: gratuit si total >= 1000 sinon 40).
-7. Crée `ShippingCalculator` avec `static compute(Shippable $s): float`.
-8. **Abstraction + final** : crée `abstract class DiscountPolicy` avec `final public function apply(float $total): float` et `protected abstract function compute(float $total): float`.
-9. Implémente 2 policies (`VipDiscount`, `CouponDiscount`) en surchargeant `compute()`.
-10. créer une commande, appliquer une promo, calculer livraison (interface), payer (polymorphisme), afficher logs + compteurs statics.
-
+1) **Héritage + abstraction** : crée `abstract class User` avec attributs **privés** `name`, `email` et `abstract public function role()`.  
+2) **Polymorphisme (méthode concrète)** : dans `User`, ajoute `public function displayName()` qui retourne `"Name (ROLE)"` en appelant `role()`.  
+3) **Héritage** : crée `final class Admin extends User` et `final class ClientUser extends User` et implémente `role()`.  
+4) **Static (classe utilitaire)** : crée `final class Logger` :
+   - constructeur `private`,
+   - `public static function info($msg)`,
+   - `private static $count` + `public static function count()`.  
+5) **Encapsulation (changement de statut)** : dans `Order`, crée `private function setStatus($status)` qui met à jour `status` et appelle `Logger::info(...)`.  
+6) **Interface + polymorphisme** : crée `interface Shippable { public function shippingCost(); }`.  
+7) Fais `Order implements Shippable` et implémente `shippingCost()` :
+   - si `totalFinal >= 1000` → 0
+   - sinon → 40  
+8) **Static + interface** : crée `final class ShippingCalculator` avec `public static function compute($s)` (où `$s` est `Shippable`, retourne `$s->shippingCost()`).  
+9) **Abstraction + final (template method)** : crée `abstract class DiscountPolicy` avec :
+   - `final public function apply($total)` (ne doit pas être override),
+   - `protected abstract function compute($total)`,
+   - règle : `apply()` ne renvoie jamais un total négatif.  
+10) **Implémentations + script soutenance** :
+   - implémente `VipDiscount` (ex: -10%) et `CouponDiscount` (ex: -200),
+   - crée une commande, applique une promo, calcule la livraison via `ShippingCalculator::compute($order)`,
+   - effectue un paiement via un `PaymentMethod` (polymorphisme),
+   - affiche `Logger::count()` et `PaymentMethod::countPayments()`.
